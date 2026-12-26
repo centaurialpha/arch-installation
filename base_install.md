@@ -1,155 +1,191 @@
-1. Disable secure boot.
-2. Connect to internet.
+# Base installation
+
+UEFI, GRUB, one root partition and `/boot`.
+
+`DISK`, `BOOT` and `ROOT` stand for the real devices, check them with `lsblk` every time.
+On NVMe disks the partitions are `nvme0n1p1`, `nvme0n1p2`.
+
+## 0. Before deleting anything
+
+- Copy keys, documents and repos with unpushed commits, stashes or uncommitted changes
+- Check that the copy opens on the other machine
+- Push the dotfiles, the new system downloads them from GitHub
+
+## 1. Live USB
+
+Disable secure boot, boot the USB and connect:
 ```
-# iwctl station wlan0 connect NAME
-# ping 8.8.8.8
+iwctl station wlan0 scan
+iwctl station wlan0 connect NAME
+ping -c 3 archlinux.org
 ```
 
-3. Set keyboard layout
+Check the clock, the boot mode and the disks:
 ```
-# loadkeys us
-```
-
-4. Update system clock
-```
-# timedatectl set-ntp true
+timedatectl
+ls /sys/firmware/efi/efivars | head -3
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MODEL,TRAN,MOUNTPOINTS
 ```
 
-5. Partition the disks
+If `efivars` does not exist, the USB booted in BIOS mode and this guide does not apply.
 
-Using fdisk create the following layout.
+### Install over SSH
+
+Avoids typing the commands by hand, they can be pasted from another machine.
+On the machine being installed, set a temporary password for the live USB and get the IP:
 ```
-# fdisk /dev/sda
-```
-
-| Partition | Type | Size  |
-|-----------|------|-------|
-| /dev/sda1 | EFI  | +550M |
-| /dev/sda2 | swap | +4G   |
-| /dev/sda3 | ext4 | free  |
-
-Commands:
-- `g`: New GPT partition.
-- `n`: Add new partition.
-- `t`: Change partition type.
-- `w`: Write changes.
-
-6. Format partitions
-```
-# mkfs.fat -F32 /dev/sda1
-# mkswap /dev/sda2
-# mkfs.ext4 /dev/sda3
+passwd
+ip -4 a
 ```
 
-7. Mount the file system
+From the other machine:
 ```
-# swapon /dev/sda2
-# mount /dev/sda3 /mnt 
-```
-
-8. Install base
-```
-# pacstrap /mnt base linux linux-firmware neovim
+ssh root@IP
 ```
 
-9. Configure Fstab
+If SSH complains that the host key changed, remove the old one:
 ```
-# genfstab -U /mnt >> /mnt/etc/fstab
-```
-
-10. Change root into the new system
-```
-# arch-chroot /mnt
+ssh-keygen -R IP
 ```
 
-11. Set the time zone
-```
-# ln -sf /usr/share/zoneinfo/America/Argentina/Catamarca /etc/localtime
-# hwclock --systohc
-```
+## 2. Partitions
 
-12. Localization
+Whole disk for one system, this deletes everything on it:
 
-Edit /etc/locale.gen and uncomment `en_US.UTF-8 UTF8`
-```
-# locale-gen
-```
+| Partition | Type             | Size |
+|-----------|------------------|------|
+| BOOT      | EFI System       | 1G   |
+| ROOT      | Linux filesystem | rest |
 
 ```
-# echo LANG=en_US.UTF-8 > /etc/locale.conf
+fdisk /dev/DISK
 ```
 
-13. Create hostname file
+Commands: `g` new GPT table, `n` new partition, `t` change type, `p` print, `w` write.
+
+There is no swap partition, zram replaces it. Hibernation does not work with zram.
+
+For two encrypted systems on one disk see [Two systems](two_systems.md).
+
+## 3. Format and mount
+
+This deletes the data in both partitions.
 ```
-# echo arch > /etc/hostname
+mkfs.ext4 /dev/ROOT
+mkfs.fat -F32 /dev/BOOT
+mount /dev/ROOT /mnt
+mount --mkdir /dev/BOOT /mnt/boot
+lsblk
 ```
 
-14. Edit `/etc/hosts`
+`/boot` must be mounted before `genfstab`, otherwise it is missing from `fstab`.
+
+## 4. Base system
+
+`vconsole.conf` has to exist before `pacstrap`, or `mkinitcpio` reports an error.
+Use `amd-ucode` on AMD.
 ```
-127.0.0.1	localhost
-::1		localhost
-127.0.1.1	arch.localdomain	arch
+mkdir -p /mnt/etc
+echo KEYMAP=us > /mnt/etc/vconsole.conf
+pacstrap -K /mnt base linux linux-firmware intel-ucode grub efibootmgr sudo neovim git yadm iwd dhcpcd openssh rsync zram-generator
+genfstab -U /mnt >> /mnt/etc/fstab
+cat /mnt/etc/fstab
+arch-chroot /mnt
 ```
 
-15. Set root password
+`fstab` must have two entries: `/` and `/boot`.
+
+## 5. Time, language and hostname
 
 ```
-# passwd
+ln -sf /usr/share/zoneinfo/America/Argentina/Catamarca /etc/localtime
+hwclock --systohc
 ```
 
-16. Create user and set password
-
+Open `/etc/locale.gen` and uncomment `en_US.UTF-8 UTF-8`:
 ```
-# useradd -m gabox
-# passwd gabox
-# usermod -aG wheel,audio,video,optical,storage gabox
+nvim /etc/locale.gen
 ```
 
-17. Configure sudo
-
 ```
-# pacman -S sudo
-# EDITOR=nvim visudo  # uncomment %wheel ALL=(ALL) ALL
-```
-
-18. Install grub stuff
-
-```
-# pacman -S grub efibootmgr dosfstools os-prober mtools
+locale-gen
+echo LANG=en_US.UTF-8 > /etc/locale.conf
+echo HOSTNAME > /etc/hostname
 ```
 
-19. Create and mount boot partition
+## 6. Users
 
 ```
-# mkdir /boot/EFI
-# mount /dev/sda1 /boot/EFI
+passwd
+useradd -m -G wheel gabox
+passwd gabox
+id gabox
 ```
 
-20. Install grub
-
+Open the sudo config and uncomment `%wheel ALL=(ALL:ALL) ALL`:
 ```
-# grub-install --target=x86_64-efi --bootloader-id=grub_uefi --recheck
-# grub-mkconfig -o /boot/grub/grub.cfg
+EDITOR=nvim visudo
 ```
 
-**The base system is installed. It would be a good idea to install some network manager.**
+## 7. Network and zram
 
-21. Install network stuff
-
+Create the zram config:
 ```
-# pacman -S iwd dhcpcd
-```
-
-22. Reboot system
-
-```
-# exit
-# umount -l /mnt
-# reboot
+nvim /etc/systemd/zram-generator.conf
 ```
 
-### Keyboard Layout
+With this content:
+```
+[zram0]
+zram-size = min(ram / 2, 4096)
+compression-algorithm = zstd
+```
 
 ```
-localectl set-x11-keymap us pc105 altgr-intl nodeadkeys
+systemctl enable iwd dhcpcd systemd-timesyncd
 ```
+
+## 8. GRUB
+
+Open `/etc/default/grub` with `nvim` and add this line, it hides the firmware entries
+that GRUB adds to the menu:
+```
+GRUB_DISABLE_BOOTNEXT=true
+```
+
+```
+grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB
+grub-mkconfig -o /boot/grub/grub.cfg
+```
+
+## 9. Reboot
+
+```
+exit
+umount -R /mnt
+reboot
+```
+
+If the system does not start, boot the USB, mount both partitions again
+and enter with `arch-chroot /mnt`.
+
+If the login says `Login incorrect`, log in as root, check the user with `id gabox`,
+set the password again and clear the lock left by the failed attempts:
+```
+passwd gabox
+faillock --user gabox --reset
+```
+
+## 10. Old firmware entries
+
+Formatting the disk does not delete boot entries of previous systems. List them:
+```
+efibootmgr
+```
+
+Delete only entries whose partition UUID no longer exists in `blkid`:
+```
+sudo efibootmgr -b NUMBER -B
+```
+
+Next: [Desktop](qtile_install.md)

@@ -1,19 +1,18 @@
 # arch-installation
 Installation notes for Arch Linux on a ThinkPad t480s and MSI GF63 Thin.
 
+- [Base installation](base_install.md)
+- [Desktop](qtile_install.md)
+- [Two encrypted systems on one disk](two_systems.md), special case
 - [Qemu VM](qemu.md)
-- [Base Installation](base_install.md)
-- [Qtile Installation](qtile_install.md)
 
 ## Troubleshooting
 
 ### Bluetooth
 
 ```
-sudo pacman -S bluez bluez-utils pulseaudio-bluetooth
-pulseaudio -k
-pulseaudio --start
-systemctl start bluetooth.service
+sudo pacman -S bluez bluez-utils
+sudo systemctl enable --now bluetooth.service
 ```
 
 Connect device
