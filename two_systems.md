@@ -1,15 +1,15 @@
 # Two systems on one disk
 
 Special case, only for a machine shared between work and personal use: two independent
-Arch installations, each one encrypted with its own passphrase. For a normal install the
-[base guide](base_install.md) is enough.
+Arch installations. Encryption is optional in each one, use it at least for work. For a
+normal install the [base guide](base_install.md) is enough.
 
 | Partition | Size | Use                  |
 |-----------|------|----------------------|
 | 1         | 1G   | `/boot` of system A  |
-| 2         | half | encrypted root of A  |
+| 2         | half | root of A            |
 | 3         | 1G   | `/boot` of system B  |
-| 4         | half | encrypted root of B  |
+| 4         | half | root of B            |
 
 System A is the one that stays. If system B is temporary, its space is at the end of the
 disk and can be given to A later. Any of the two can be installed first.
@@ -22,8 +22,13 @@ Rules:
 - [rEFInd](https://www.rodsbooks.com/refind/) in the `/boot` of each system. The menu of
   system A lists both, so B can be deleted without touching the boot of A
 
-Encryption keeps each system from reading the other one. It does not stop root in one
-system from deleting the other or changing its unencrypted `/boot`.
+Encryption keeps the other system from reading this one. It does not stop root in one
+system from deleting the other or changing its unencrypted `/boot`. A system without
+encryption can be read from the other one and by anyone with the disk.
+
+In a system without encryption, format `/dev/ROOT` directly, keep the default `HOOKS`, use
+`root=UUID=... rw` with the id of `/dev/ROOT` in `options`, and skip every `cryptsetup`
+command.
 
 ## Partition the disk
 
@@ -48,7 +53,8 @@ These steps change.
 
 ### Step 3, encrypt before formatting
 
-A lost passphrase cannot be recovered.
+A lost passphrase cannot be recovered. Use only characters of the US layout, accents
+cannot be typed at boot.
 ```
 cryptsetup luksFormat /dev/ROOT
 cryptsetup open /dev/ROOT root
@@ -107,12 +113,20 @@ The two values are different kinds of id. Insert them from `nvim`, then move the
 
 `BOOT` and `ROOT` are the partitions of the system in that entry, never `/dev/mapper/root`.
 
+Check the file before rebooting, one wrong character is enough to not start:
+```
+blkid /dev/BOOT /dev/ROOT
+tail -12 /boot/EFI/refind/refind.conf
+grep ^scanfor /boot/EFI/refind/refind.conf
+```
+
 Pacman does not update the copy in `/boot`. After an update of `refind`, run
 `sudo refind-install` again, it keeps `refind.conf`.
 
 ### Step 8, both systems in the menu of A
 
-When both are installed, start system A, open its `refind.conf` and add a second
+The `refind.conf` of one system can be copied to the other, then only the entry of the new
+system has to be added. When both are installed, start system A, open its file and add a second
 `menuentry` with the name and the two ids of system B:
 ```
 sudo blkid /dev/BOOT /dev/ROOT
@@ -159,7 +173,7 @@ sudo pacman -S plymouth
 sudo nvim /etc/mkinitcpio.conf
 ```
 
-Add `plymouth` before `sd-encrypt`:
+Add `plymouth` before `block`. Without encryption there is no `sd-encrypt`:
 ```
 HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole plymouth block sd-encrypt filesystems fsck)
 ```
@@ -169,8 +183,11 @@ sudo mkinitcpio -P
 ```
 
 Then add `quiet splash` to the `options` line of that system in the `refind.conf` of
-system A. If the splash fails, press F2 twice on the menu entry
-and remove `splash` for that boot.
+system A. If the splash fails, press F2 twice on the menu entry and remove `quiet splash`
+for that boot. It lasts only a few seconds, the logo before the menu is from the firmware.
+
+With `use_graphics_for linux` in `refind.conf` there is no flash of text between the menu
+and the splash.
 
 ## Remove system B and keep only A
 
@@ -186,6 +203,8 @@ sudo cryptsetup resize root
 sudo resize2fs /dev/mapper/root
 df -h /
 ```
+
+If A is not encrypted, skip `cryptsetup resize` and run `resize2fs` on `/dev/ROOT`.
 
 Delete the `menuentry` of B from `refind.conf`, and its firmware entry with `efibootmgr`
 as in step 10 of the base guide.

@@ -67,6 +67,7 @@ qtile cmd-obj -o cmd -f restart
 Better console on a second tty, `tty1` stays as it is. It does not use the X11 keyboard
 or the st fonts, so it needs its own config:
 ```
+sudo mkdir -p /etc/kmscon
 sudo nvim /etc/kmscon/kmscon.conf
 ```
 
@@ -75,6 +76,7 @@ With this content, the font has the icons already fitted to one cell:
 xkb-layout=us
 xkb-variant=altgr-intl
 font-name=IosevkaTerm Nerd Font Mono
+font-size=24
 ```
 
 ```
@@ -103,6 +105,21 @@ sudo tlp-stat -b
 ```
 
 For a full charge before a trip run `sudo tlp fullcharge`.
+
+TLP saves power on WiFi when on battery. On the T480s it stalled long copies and SSH
+sessions, keep it off there:
+```
+sudo nvim /etc/tlp.d/20-wifi.conf
+```
+
+```
+WIFI_PWR_ON_BAL=off
+WIFI_PWR_ON_SAV=off
+```
+
+```
+sudo tlp start
+```
 
 The screen uses more than the rest of the system on a console, lower it there:
 ```
