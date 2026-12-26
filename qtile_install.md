@@ -75,9 +75,14 @@ With this content, the font has the icons already fitted to one cell:
 ```
 xkb-layout=us
 xkb-variant=altgr-intl
-font-name=IosevkaTerm Nerd Font Mono
+font-name=Hurmit Nerd Font Mono
 font-size=24
+no-mouse
 ```
+
+`Hurmit` is Hermit in the Nerd Fonts names. For a thicker text add `:bold` to the name.
+The pointer never hides over programs that use the mouse, like tmux, so it is off. Remove
+`no-mouse` to scroll and select with it.
 
 ```
 sudo systemctl disable --now getty@tty2.service
