@@ -62,6 +62,20 @@ exists when qtile starts. Restart qtile after adding one:
 qtile cmd-obj -o cmd -f restart
 ```
 
+The keyring keeps the secrets of Chromium and other programs. To open it with the login
+password instead of a window, edit `/etc/pam.d/login`:
+```
+sudo nvim /etc/pam.d/login
+```
+
+Add the first line after the `auth` include and the second one after the `session` include:
+```
+auth       optional     pam_gnome_keyring.so
+session    optional     pam_gnome_keyring.so auto_start
+```
+
+If a window still asks for an older keyring, mark the option to unlock it automatically.
+
 ## 6. kmscon
 
 Better console on a second tty, `tty1` stays as it is. It does not use the X11 keyboard
