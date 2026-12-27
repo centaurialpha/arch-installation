@@ -74,7 +74,8 @@ auth       optional     pam_gnome_keyring.so
 session    optional     pam_gnome_keyring.so auto_start
 ```
 
-If a window still asks for an older keyring, mark the option to unlock it automatically.
+Do it before opening Chromium, then log in again. Otherwise Chromium creates another keyring
+with its own password and keeps asking for it.
 
 ## 6. kmscon
 
