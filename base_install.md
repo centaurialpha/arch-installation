@@ -61,7 +61,16 @@ Whole disk for one system, this deletes everything on it:
 fdisk /dev/DISK
 ```
 
-Commands: `g` new GPT table, `n` new partition, `t` change type, `p` print, `w` write.
+Inside `fdisk`, nothing is written until `w`, leave with `q` to cancel:
+
+1. `g`: new GPT table
+2. `n`, Enter, Enter, `+1G`: BOOT
+3. `t`, `1`: set its type to EFI System
+4. `n`, Enter, Enter, Enter: ROOT with the rest
+5. `p`: check both partitions
+6. `w`: write
+
+If it asks to remove an old signature, answer `Y`.
 
 There is no swap partition, zram replaces it. Hibernation does not work with zram.
 
@@ -145,6 +154,11 @@ compression-algorithm = zstd
 systemctl enable iwd dhcpcd systemd-timesyncd
 ```
 
+Optional, to continue over SSH after the reboot:
+```
+systemctl enable sshd
+```
+
 ## 8. GRUB
 
 Open `/etc/default/grub` with `nvim` and add this line, it hides the firmware entries
@@ -178,7 +192,8 @@ faillock --user gabox --reset
 
 ## 10. Old firmware entries
 
-Formatting the disk does not delete boot entries of previous systems. List them:
+Formatting the disk does not delete boot entries of previous systems. Some firmwares, like
+the MSI, drop them on the next boot. List them:
 ```
 efibootmgr
 ```

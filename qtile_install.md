@@ -51,17 +51,6 @@ localectl
 
 ## 5. Start
 
-Reboot, log in and run:
-```
-startx
-```
-
-The qtile bar shows an agent only if its folder (`~/.claude`, `~/.codex`, `~/.grok`)
-exists when qtile starts. Restart qtile after adding one:
-```
-qtile cmd-obj -o cmd -f restart
-```
-
 The keyring keeps the secrets of Chromium and other programs. To open it with the login
 password instead of a window, edit `/etc/pam.d/login`:
 ```
@@ -74,8 +63,21 @@ auth       optional     pam_gnome_keyring.so
 session    optional     pam_gnome_keyring.so auto_start
 ```
 
-Do it before opening Chromium, then log in again. Otherwise Chromium creates another keyring
+Do it before opening Chromium. Otherwise Chromium creates another keyring
 with its own password and keeps asking for it.
+
+Check the file before closing the session, a mistake there can block the login.
+
+Reboot, log in and run:
+```
+startx
+```
+
+The qtile bar shows an agent only if its folder (`~/.claude`, `~/.codex`, `~/.grok`)
+exists when qtile starts. Restart qtile after adding one:
+```
+qtile cmd-obj -o cmd -f restart
+```
 
 ## 6. kmscon
 
@@ -124,7 +126,9 @@ sudo tlp start
 sudo tlp-stat -b
 ```
 
-For a full charge before a trip run `sudo tlp fullcharge`.
+For a full charge before a trip run `sudo tlp fullcharge`, or click the battery in the bar.
+
+`tlpctl` and the power icon only work from the machine itself, use `sudo` over SSH.
 
 TLP saves power on WiFi when on battery. On the T480s it stalled long copies and SSH
 sessions, keep it off there:
