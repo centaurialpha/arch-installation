@@ -28,9 +28,6 @@ AUR does, `msi.txt` installs it. After a reboot this must show the speed:
 cat /sys/devices/platform/msi-ec/cpu/realtime_fan_speed
 ```
 
-The firmware never stops the fan, its minimum is about 2300 RPM. The `silent` mode changes
-nothing here.
-
 ## 3. Turbo
 
 With turbo, two busy threads take the CPU to 95 C in two seconds. Without it, all of
@@ -47,7 +44,51 @@ CPU_BOOST_ON_BAL=0
 CPU_BOOST_ON_SAV=0
 ```
 
-## 4. Battery limit
+## 4. Silent fan
+
+Below 55 C the firmware keeps the fan at 38%, about 2300 RPM, and the `silent` mode of
+`msi-ec` changes nothing. The first step of its fan table is byte 114 of the embedded
+controller, with 0 there the fan stops and starts again by itself at 55 C. Only with the turbo off.
+
+These must be the speeds of the table, `38 43 48 54 60 70 85`, otherwise stop here:
+```
+sudo modprobe ec_sys write_support=1
+sudo od -An -tu1 -j114 -N7 /sys/kernel/debug/ec/ec0/io
+```
+
+Set it on every boot and after suspending. It does nothing if a BIOS update changes the firmware:
+```
+sudo nvim /etc/systemd/system/fan-stop.service
+```
+
+```
+[Unit]
+Description=Stop the fan below 55 C
+After=systemd-modules-load.service sys-kernel-debug.mount suspend.target
+
+[Service]
+Type=oneshot
+ExecCondition=/usr/bin/grep -qx 16R5EMS1.102 /sys/devices/platform/msi-ec/fw_version
+ExecStart=/usr/bin/modprobe ec_sys write_support=1
+ExecStart=/usr/bin/dd if=/dev/zero of=/sys/kernel/debug/ec/ec0/io bs=1 seek=114 count=1 conv=notrunc
+ExecStart=/usr/bin/modprobe -r ec_sys
+
+[Install]
+WantedBy=multi-user.target suspend.target
+```
+
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now fan-stop
+```
+
+To undo it, disable the service and write 38 again:
+```
+sudo modprobe ec_sys write_support=1
+printf '\x26' | sudo dd of=/sys/kernel/debug/ec/ec0/io bs=1 seek=114 count=1 conv=notrunc
+```
+
+## 5. Battery limit
 
 It needs `msi-ec`. The battery is `BAT1`:
 ```
